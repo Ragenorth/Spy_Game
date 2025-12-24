@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Spy Word Game</title>
+
+<style>
+:root {
+  --bg: #0b0f1a;
+  --card: #141a2e;
+  --accent: #00ffd5;
+  --danger: #ff4d6d;
+  --text: #eaeaff;
+  --muted: #9aa0c3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #1a2140, var(--bg));
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.container {
+  width: 100%;
+  max-width: 520px;
+  padding: 24px;
+}
+
+.card {
+  background: linear-gradient(180deg, #1a2140, var(--card));
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  animation: fadeIn 0.4s ease;
+}
+
+h1 {
+  margin-top: 0;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+h2 {
+  color: var(--accent);
+}
+
+p {
+  color: var(--muted);
+}
+
+input, textarea {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  border: none;
+  background: #0f1430;
+  color: var(--text);
+  outline: none;
+}
+
+textarea {
+  resize: none;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 10px;
+  border-radius: 12px;
+  border: none;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), #00c2a8);
+  color: #002;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0,255,213,0.3);
+}
+
+button.secondary {
+  background: #2a315e;
+  color: var(--text);
+}
+
+button.danger {
+  background: linear-gradient(135deg, var(--danger), #ff7a8f);
+  color: #200;
+}
+
+.hidden {
+  display: none;
+}
+
+.player-list {
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.center {
+  text-align: center;
+}
+
+.word-box {
+  font-size: 22px;
+  margin: 20px 0;
+  padding: 20px;
+  border-radius: 14px;
+  background: #0f1430;
+  box-shadow: inset 0 0 20px rgba(0,255,213,0.15);
+}
+
+.spy {
+  color: var(--danger);
+  font-weight: bold;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🕵️ SPY WORD</h1>
+
+<!-- SETUP -->
+<div id="setup" class="card">
+  <p>Players (max 99)</p>
+  <input id="playerName" placeholder="Player name">
+  <button onclick="addPlayer()">Add Player</button>
+  <div id="playerList" class="player-list"></div>
+
+  <p>Word list (comma separated)</p>
+  <textarea id="wordList" placeholder="Beach, Desert, Forest, City"></textarea>
+
+  <button onclick="startGame()">Start Game</button>
+  <button class="secondary" onclick="clearData()">Clear Saved Data</button>
+</div>
+
+<!-- PASS -->
+<div id="passPlay" class="card hidden center">
+  <h2 id="passText"></h2>
+  <button onclick="showWord()">Reveal My Word</button>
+</div>
+
+<!-- WORD -->
+<div id="showWord" class="card hidden center">
+  <div id="wordText" class="word-box"></div>
+  <button onclick="nextPlayer()">Hide & Pass Phone</button>
+</div>
+
+<!-- REVEAL BUTTON -->
+<div id="revealButton" class="card hidden center">
+  <button class="danger" onclick="revealSpy()">Reveal Spy</button>
+</div>
+
+<!-- RESULT -->
+<div id="revealResult" class="card hidden center">
+  <h2>The Spy Is</h2>
+  <h1 id="spyName" class="spy"></h1>
+  <button onclick="backToMenu()">Back to Main Menu</button>
+</div>
+
+</div>
+
+<script>
+let players = [];
+let currentPlayer = 0;
+let spyIndex = -1;
+let commonWord = "";
+let spyWord = "";
+
+window.onload = () => {
+  const savedPlayers = localStorage.getItem("players");
+  const savedWords = localStorage.getItem("wordList");
+  if (savedPlayers) players = JSON.parse(savedPlayers);
+  if (savedWords) document.getElementById("wordList").value = savedWords;
+  updatePlayerList();
+};
+
+function savePlayers() {
+  localStorage.setItem("players", JSON.stringify(players));
+}
+
+function addPlayer() {
+  const name = playerName.value.trim();
+  if (!name || players.length >= 99) return;
+  players.push({ name });
+  playerName.value = "";
+  savePlayers();
+  updatePlayerList();
+}
+
+function updatePlayerList() {
+  playerList.innerText = players.length
+    ? "Players: " + players.map(p => p.name).join(", ")
+    : "";
+}
+
+function startGame() {
+  if (players.length < 2) return alert("Need at least 2 players");
+  localStorage.setItem("wordList", wordList.value);
+
+  const words = wordList.value.split(",").map(w => w.trim()).filter(Boolean);
+  if (words.length < 2) return alert("Need at least 2 words");
+
+  let a = Math.floor(Math.random() * words.length);
+  let b;
+  do { b = Math.floor(Math.random() * words.length); } while (a === b);
+
+  commonWord = words[a];
+  spyWord = words[b];
+  spyIndex = Math.floor(Math.random() * players.length);
+  currentPlayer = 0;
+
+  setup.classList.add("hidden");
+  passPlay.classList.remove("hidden");
+  passText.innerText = `Give the phone to ${players[currentPlayer].name}`;
+}
+
+function showWord() {
+  passPlay.classList.add("hidden");
+  showWordDiv.classList?.remove("hidden");
+}
+
+const showWordDiv = document.getElementById("showWord");
+
+function showWord() {
+  passPlay.classList.add("hidden");
+  showWordDiv.classList.remove("hidden");
+
+  if (currentPlayer === spyIndex) {
+    wordText.innerHTML = `<span class="spy"></span>${spyWord}`;
+  } else {
+    wordText.innerText = commonWord;
+  }
+}
+
+function nextPlayer() {
+  showWordDiv.classList.add("hidden");
+  currentPlayer++;
+
+  if (currentPlayer >= players.length) {
+    revealButton.classList.remove("hidden");
+  } else {
+    passPlay.classList.remove("hidden");
+    passText.innerText = `Give the phone to ${players[currentPlayer].name}`;
+  }
+}
+
+function revealSpy() {
+  revealButton.classList.add("hidden");
+  revealResult.classList.remove("hidden");
+  spyName.innerText = players[spyIndex].name;
+}
+
+function backToMenu() {
+  revealResult.classList.add("hidden");
+  setup.classList.remove("hidden");
+}
+
+function clearData() {
+  localStorage.clear();
+  location.reload();
+}
+</script>
+
+</body>
+</html>
